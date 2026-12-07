@@ -1,0 +1,76 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #0b0509;
+  touch-action: none;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+#app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+canvas {
+  display: block;
+}
+
+#rotate-hint {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(9, 3, 7, 0.92);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: #f8fafc;
+}
+
+.rotate-card {
+  max-width: 320px;
+  padding: 28px 22px;
+  border-radius: 16px;
+  background: #160a12;
+  border: 2px solid #9f1239;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.rotate-icon {
+  font-size: 38px;
+  margin-bottom: 12px;
+}
+
+.rotate-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fde68a;
+  margin-bottom: 8px;
+}
+
+.rotate-sub {
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+/* Show rotate recommendation only on narrow portrait mobile screens */
+@media screen and (max-width: 640px) and (orientation: portrait) {
+  #rotate-hint {
+    display: flex;
+  }
+}
