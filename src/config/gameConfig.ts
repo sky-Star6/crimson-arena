@@ -105,29 +105,79 @@ export interface SkillMeta {
   color: number;
 }
 
-export const SKILLS: Record<'wave' | 'spin' | 'meteor', SkillMeta> = {
-  wave: {
-    key: 'A',
-    name: '슬래시 웨이브',
-    mpCost: 18,
-    cooldown: 3.5,
-    color: 0xf43f5e,
+export const CLASS_SKILLS: Record<CharacterClass, Record<'wave' | 'spin' | 'meteor', SkillMeta>> = {
+  knight: {
+    wave: {
+      key: 'A',
+      name: '슬래시 웨이브',
+      mpCost: 18,
+      cooldown: 3.5,
+      color: 0xf43f5e,
+    },
+    spin: {
+      key: 'S',
+      name: '스핀 슬래시',
+      mpCost: 26,
+      cooldown: 6.0,
+      color: 0xa855f7,
+    },
+    meteor: {
+      key: 'D',
+      name: '메테오 슬램',
+      mpCost: 40,
+      cooldown: 10.0,
+      color: 0xf59e0b,
+    },
   },
-  spin: {
-    key: 'S',
-    name: '스핀 슬래시',
-    mpCost: 26,
-    cooldown: 6.0,
-    color: 0xa855f7,
+  assassin: {
+    wave: {
+      key: 'A',
+      name: '팬텀 대거',
+      mpCost: 14,
+      cooldown: 2.4,
+      color: 0xc084fc,
+    },
+    spin: {
+      key: 'S',
+      name: '섀도우 스텝',
+      mpCost: 22,
+      cooldown: 4.8,
+      color: 0x9333ea,
+    },
+    meteor: {
+      key: 'D',
+      name: '블레이드 댄스',
+      mpCost: 38,
+      cooldown: 9.0,
+      color: 0xe879f9,
+    },
   },
-  meteor: {
-    key: 'D',
-    name: '메테오 슬램',
-    mpCost: 40,
-    cooldown: 10.0,
-    color: 0xf59e0b,
+  gunner: {
+    wave: {
+      key: 'A',
+      name: '플라즈마 샷건',
+      mpCost: 16,
+      cooldown: 3.0,
+      color: 0x38bdf8,
+    },
+    spin: {
+      key: 'S',
+      name: '클러스터 수류탄',
+      mpCost: 26,
+      cooldown: 5.8,
+      color: 0xf97316,
+    },
+    meteor: {
+      key: 'D',
+      name: '크림슨 레일건',
+      mpCost: 42,
+      cooldown: 9.5,
+      color: 0xf43f5e,
+    },
   },
 };
+
+export const SKILLS = CLASS_SKILLS.knight;
 
 export interface RoomConfig {
   id: number;

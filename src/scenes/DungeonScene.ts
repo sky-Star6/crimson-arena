@@ -161,7 +161,10 @@ export class DungeonScene extends Phaser.Scene {
     if (this.scene.isActive('UIScene')) {
       this.scene.stop('UIScene');
     }
-    this.scene.launch('UIScene', { inputManager: this.inputManager });
+    this.scene.launch('UIScene', {
+      inputManager: this.inputManager,
+      charClass: this.charClass,
+    });
   }
 
   private enterRoom(index: number): void {

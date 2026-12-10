@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, SKILLS } from '../config/gameConfig';
+import { CharacterClass, CLASS_SKILLS, GAME_HEIGHT, GAME_WIDTH } from '../config/gameConfig';
 import { InputManager, SkillSlot } from '../systems/InputManager';
 import { soundManager } from '../systems/SoundManager';
 import type { PlayerHudSnapshot, StageResultData } from './DungeonScene';
 
 interface UISceneData {
   inputManager: InputManager;
+  charClass?: CharacterClass;
 }
 
 interface SkillButtonUI {
@@ -20,6 +21,7 @@ interface SkillButtonUI {
  */
 export class UIScene extends Phaser.Scene {
   private inputManager!: InputManager;
+  private charClass: CharacterClass = 'knight';
   private classTitleText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
   private goldHudText!: Phaser.GameObjects.Text;
@@ -65,6 +67,7 @@ export class UIScene extends Phaser.Scene {
 
   public init(data: UISceneData): void {
     this.inputManager = data.inputManager;
+    this.charClass = data.charClass ?? 'knight';
     this.skillButtons = [];
     this.resultContainer = null;
     this.lastComboCount = 0;
@@ -267,11 +270,12 @@ export class UIScene extends Phaser.Scene {
 
   private buildSkillBar(): void {
     const slots: SkillSlot[] = ['wave', 'spin', 'meteor'];
+    const skillSet = CLASS_SKILLS[this.charClass];
     const startX = GAME_WIDTH / 2 - 178;
     const y = GAME_HEIGHT - 60;
 
     slots.forEach((slot, idx) => {
-      const meta = SKILLS[slot];
+      const meta = skillSet[slot];
       const x = startX + idx * 116;
 
       const bg = this.add
@@ -538,9 +542,10 @@ export class UIScene extends Phaser.Scene {
     }
 
     // Skill Cooldowns
+    const skillSet = CLASS_SKILLS[this.charClass];
     for (const btn of this.skillButtons) {
       const cd = snapshot.cooldowns[btn.slot];
-      const meta = SKILLS[btn.slot];
+      const meta = skillSet[btn.slot];
       const enoughMp = snapshot.mp >= meta.mpCost;
 
       if (cd > 0.05) {

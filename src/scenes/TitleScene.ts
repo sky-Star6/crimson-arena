@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   CharacterClass,
   CLASS_PROFILES,
+  CLASS_SKILLS,
   GAME_HEIGHT,
   GAME_WIDTH,
   GameMode,
@@ -188,18 +189,23 @@ export class TitleScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
+      const skillSet = CLASS_SKILLS[cls];
       this.add
-        .text(x, y + 48, profile.description, {
-          fontSize: '13px',
-          color: '#cbd5e1',
-          align: 'center',
-          wordWrap: { width: cardW - 36 },
-          lineSpacing: 4,
-        })
+        .text(
+          x,
+          y + 38,
+          `A ${skillSet.wave.name} · S ${skillSet.spin.name}\nD ${skillSet.meteor.name}`,
+          {
+            fontSize: '12px',
+            color: '#e2e8f0',
+            align: 'center',
+            lineSpacing: 5,
+          },
+        )
         .setOrigin(0.5);
 
       this.add
-        .text(x, y + 92, `각성기: ${profile.ultName}`, {
+        .text(x, y + 88, `F 각성기: ${profile.ultName}`, {
           fontSize: '12px',
           fontStyle: 'bold',
           color: '#fde047',

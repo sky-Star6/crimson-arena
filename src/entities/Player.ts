@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   CharacterClass,
   CLASS_PROFILES,
+  CLASS_SKILLS,
   ClassProfile,
   PLAYER_CONFIG,
   SKILLS,
@@ -225,6 +226,8 @@ export class Player extends Actor implements CombatTarget {
   private spinTickTimer = 0;
   private meteorSlammed = false;
   private ultBurstFired = false;
+  private skillMultiTicks = 0;
+  private railgunBeam: Phaser.GameObjects.Graphics | null = null;
 
   private dodgeTimer = 0;
   private hurtTimer = 0;
@@ -437,6 +440,7 @@ export class Player extends Actor implements CombatTarget {
     if (
       this.state === 'dodge' ||
       this.state === 'skillMeteor' ||
+      (this.state === 'skillSpin' && this.charClass === 'assassin') ||
       this.state === 'awakening' ||
       this.state === 'dead'
     ) {
@@ -486,7 +490,7 @@ export class Player extends Actor implements CombatTarget {
   }
 
   private canCastSkill(slot: SkillSlot): boolean {
-    const meta = SKILLS[slot];
+    const meta = CLASS_SKILLS[this.charClass][slot];
     return this.cooldowns[slot] <= 0 && this.mp >= meta.mpCost;
   }
 
@@ -523,7 +527,7 @@ export class Player extends Actor implements CombatTarget {
       return false;
     }
 
-    const meta = SKILLS[slot];
+    const meta = CLASS_SKILLS[this.charClass][slot];
     this.mp = Math.max(0, this.mp - meta.mpCost);
     this.cooldowns[slot] = meta.cooldown * this.cooldownMult;
 
@@ -534,28 +538,64 @@ export class Player extends Actor implements CombatTarget {
     this.slashSpawned = false;
     this.bufferedAttack = false;
     this.bufferedUppercut = false;
+    this.skillMultiTicks = 0;
+    this.clearRailgunBeam();
 
     if (slot === 'wave') {
       this.state = 'skillWave';
-      this.vx = this.facing * 90;
+      this.vx = this.charClass === 'gunner' ? -this.facing * 260 : this.facing * 90;
       this.vy = 0;
-      soundManager.playSkill('wave');
+      if (this.charClass === 'gunner') soundManager.playGunshot();
+      else soundManager.playSkill('wave');
     } else if (slot === 'spin') {
       this.state = 'skillSpin';
       this.spinTickTimer = 0;
-      this.vx = this.facing * 120;
-      this.vy = 0;
-      soundManager.playSkill('spin');
+      if (this.charClass === 'assassin') {
+        // Shadow Step: high-speed invulnerable blink slash!
+        this.vx = this.facing * 980;
+        this.vy = 0;
+        this.currentAttackId = 0;
+        soundManager.playDodge();
+      } else if (this.charClass === 'gunner') {
+        // Cluster Grenade toss
+        this.vx = -this.facing * 80;
+        this.vy = 0;
+        soundManager.playJump();
+      } else {
+        this.vx = this.facing * 120;
+        this.vy = 0;
+        soundManager.playSkill('spin');
+      }
     } else {
       this.state = 'skillMeteor';
       this.meteorSlammed = false;
-      this.vz = 860;
-      this.vx = this.facing * 240;
-      this.vy = 0;
-      soundManager.playJump();
-      this.spawnDust(this.x, this.y, 10);
+      this.spinTickTimer = 0;
+      if (this.charClass === 'knight') {
+        this.vz = 860;
+        this.vx = this.facing * 240;
+        this.vy = 0;
+        soundManager.playJump();
+        this.spawnDust(this.x, this.y, 10);
+      } else if (this.charClass === 'assassin') {
+        // Blade Dance: phantom flurry
+        this.vx = 0;
+        this.vy = 0;
+        soundManager.playSkill('spin');
+      } else {
+        // Crimson Railgun: charge & fire beam
+        this.vx = 0;
+        this.vy = 0;
+        soundManager.playSkill('wave');
+      }
     }
     return true;
+  }
+
+  private clearRailgunBeam(): void {
+    if (this.railgunBeam) {
+      this.railgunBeam.destroy();
+      this.railgunBeam = null;
+    }
   }
 
   private startAttack(
@@ -711,43 +751,176 @@ export class Player extends Actor implements CombatTarget {
       return;
     }
 
-    // 2. Skill 1: Slash Wave (A)
+    // 2. Skill A: Knight=Slash Wave | Assassin=Phantom Daggers | Gunner=Plasma Shotgun
     if (this.state === 'skillWave') {
       this.attackElapsed += dt;
-      this.vx = Phaser.Math.Linear(this.vx, 0, Math.min(1, 12 * dt));
+      this.vx = Phaser.Math.Linear(this.vx, 0, Math.min(1, 10 * dt));
       this.updatePhysics(dt, bounds);
 
-      if (!this.slashSpawned && this.attackElapsed >= 0.08) {
+      if (!this.slashSpawned && this.attackElapsed >= 0.06) {
         this.slashSpawned = true;
-        this.spawnSlashArc('slash3', this.profile.accentColor);
-        callbacks.spawnProjectile({
-          x: this.x + this.facing * 52,
-          y: this.y,
-          z: this.z,
-          facing: this.facing,
-          speed: 780,
-          lifetime: 0.78,
-          damage: Math.round(64 * this.damageMult),
-          knockbackX: 240,
-          launchZ: 180,
-          piercing: true,
-          owner: 'player',
-          kind: 'wave',
-          critChance: 0.22 + this.critBonus,
-          color: this.profile.accentColor,
-        });
+        if (this.charClass === 'assassin') {
+          // 3-Way Violet Shadow Daggers
+          this.spawnSlashArc('slash1', 0xc084fc);
+          const spreads = [-135, 0, 135];
+          for (const vy of spreads) {
+            callbacks.spawnProjectile({
+              x: this.x + this.facing * 36,
+              y: this.y,
+              z: this.z + 46,
+              facing: this.facing,
+              speed: 860,
+              vy,
+              lifetime: 0.62,
+              damage: Math.round(36 * this.damageMult),
+              knockbackX: 110,
+              launchZ: 0,
+              piercing: false,
+              owner: 'player',
+              kind: 'dagger',
+              critChance: 0.35 + this.critBonus,
+              color: 0xc084fc,
+            });
+          }
+        } else if (this.charClass === 'gunner') {
+          // 5-Pellet Plasma Shotgun + Recoil Backstep
+          const spreads = [-190, -95, 0, 95, 190];
+          for (const vy of spreads) {
+            callbacks.spawnProjectile({
+              x: this.x + this.facing * 44,
+              y: this.y,
+              z: this.z + 48,
+              facing: this.facing,
+              speed: 920,
+              vy,
+              lifetime: 0.42,
+              damage: Math.round(28 * this.damageMult),
+              knockbackX: 185,
+              launchZ: 120,
+              piercing: false,
+              owner: 'player',
+              kind: 'bullet',
+              critChance: 0.28 + this.critBonus,
+              color: 0x38bdf8,
+            });
+          }
+          this.scene.cameras.main.shake(90, 0.005);
+        } else {
+          // Knight: Piercing Crimson Slash Wave
+          this.spawnSlashArc('slash3', this.profile.accentColor);
+          callbacks.spawnProjectile({
+            x: this.x + this.facing * 52,
+            y: this.y,
+            z: this.z,
+            facing: this.facing,
+            speed: 780,
+            lifetime: 0.78,
+            damage: Math.round(64 * this.damageMult),
+            knockbackX: 240,
+            launchZ: 180,
+            piercing: true,
+            owner: 'player',
+            kind: 'wave',
+            critChance: 0.22 + this.critBonus,
+            color: this.profile.accentColor,
+          });
+        }
       }
 
-      if (this.attackElapsed >= 0.32) {
+      if (this.attackElapsed >= 0.3) {
         this.state = 'idle';
       }
       this.finishFrame(dt);
       return;
     }
 
-    // 3. Skill 2: Spin Slash (S)
+    // 3. Skill S: Knight=Spin Slash | Assassin=Shadow Step | Gunner=Cluster Grenades
     if (this.state === 'skillSpin') {
       this.attackElapsed += dt;
+
+      if (this.charClass === 'assassin') {
+        // Invulnerable Blink Slash slicing through enemies to their back!
+        this.updatePhysics(dt, bounds);
+        this.afterimageTimer -= dt;
+        if (this.afterimageTimer <= 0) {
+          this.spawnDashAfterimage(0x9333ea);
+          this.spawnPhantomXSlash(this.x, this.y - 46, 0xc084fc);
+          this.afterimageTimer = 0.04;
+        }
+        if (this.currentAttackId === 0) {
+          this.currentAttackId = combat.nextAttackId();
+        }
+        const hits = combat.resolveAttack(
+          {
+            id: this.currentAttackId,
+            attacker: this,
+            offsetX: 10,
+            halfWidth: 74,
+            depthTolerance: 56,
+            minZ: 0,
+            maxZ: 135,
+            damage: Math.round(82 * this.damageMult),
+            knockbackX: 140,
+            launchZ: 240,
+            hitstun: 0.42,
+            hitstop: 0.045,
+            shakeIntensity: 0.006,
+            critChance: 0.45 + this.critBonus,
+            color: 0xc084fc,
+          },
+          enemies,
+          true,
+        );
+        if (hits > 0) this.addAwakening(hits * 7);
+
+        if (this.attackElapsed >= 0.24) {
+          this.vx = 0;
+          this.facing = this.facing === 1 ? -1 : 1; // Turn to face enemies' back!
+          this.state = 'idle';
+        }
+        this.finishFrame(dt);
+        return;
+      }
+
+      if (this.charClass === 'gunner') {
+        // Lob 3 Cluster Grenades in staggered parabolic arcs
+        this.vx = Phaser.Math.Linear(this.vx, 0, Math.min(1, 10 * dt));
+        this.updatePhysics(dt, bounds);
+
+        if (!this.slashSpawned && this.attackElapsed >= 0.08) {
+          this.slashSpawned = true;
+          const speeds = [220, 365, 510];
+          const vys = [-55, 0, 55];
+          speeds.forEach((spd, idx) => {
+            callbacks.spawnProjectile({
+              x: this.x + this.facing * 28,
+              y: this.y,
+              z: this.z + 52,
+              facing: this.facing,
+              speed: spd,
+              vy: vys[idx],
+              vz: 520 + idx * 35,
+              lifetime: 1.8,
+              damage: Math.round(58 * this.damageMult),
+              knockbackX: 210,
+              launchZ: 460,
+              piercing: true,
+              owner: 'player',
+              kind: 'grenade',
+              critChance: 0.26 + this.critBonus,
+              color: 0xf97316,
+            });
+          });
+        }
+
+        if (this.attackElapsed >= 0.34) {
+          this.state = 'idle';
+        }
+        this.finishFrame(dt);
+        return;
+      }
+
+      // Knight: Spin Slash
       this.vx = Phaser.Math.Linear(this.vx, move.x * 190, Math.min(1, 10 * dt));
       this.vy = Phaser.Math.Linear(this.vy, move.y * 130, Math.min(1, 10 * dt));
       this.updatePhysics(dt, bounds);
@@ -790,10 +963,104 @@ export class Player extends Actor implements CombatTarget {
       return;
     }
 
-    // 4. Skill 3: Meteor Slam (D)
+    // 4. Skill D: Knight=Meteor Slam | Assassin=Blade Dance | Gunner=Crimson Railgun
     if (this.state === 'skillMeteor') {
       this.attackElapsed += dt;
 
+      if (this.charClass === 'assassin') {
+        // Blade Dance: 6-hit phantom X-slash flurry around the assassin!
+        this.updatePhysics(dt, bounds);
+        this.spinTickTimer -= dt;
+        if (this.spinTickTimer <= 0 && this.skillMultiTicks < 6) {
+          this.skillMultiTicks += 1;
+          this.spinTickTimer = 0.1;
+          const isFinal = this.skillMultiTicks === 6;
+          soundManager.playSlash(isFinal ? 3 : 2);
+          this.spawnPhantomXSlash(
+            this.x + Phaser.Math.Between(-90, 90),
+            this.y - 46 + Phaser.Math.Between(-24, 24),
+            isFinal ? 0xfef08a : 0xe879f9,
+          );
+          this.spawnDashAfterimage(0xc084fc);
+
+          const hits = combat.resolveAttack(
+            {
+              id: combat.nextAttackId(),
+              attacker: this,
+              offsetX: 20,
+              halfWidth: 175,
+              depthTolerance: 86,
+              minZ: 0,
+              maxZ: 175,
+              damage: Math.round((isFinal ? 56 : 24) * this.damageMult),
+              knockbackX: isFinal ? 260 : 35,
+              launchZ: isFinal ? 620 : 110,
+              hitstun: 0.36,
+              hitstop: isFinal ? 0.075 : 0.022,
+              shakeIntensity: isFinal ? 0.011 : 0.0035,
+              critChance: 0.45 + this.critBonus,
+              color: isFinal ? 0xfef08a : 0xe879f9,
+            },
+            enemies,
+            true,
+          );
+          if (hits > 0) this.addAwakening(hits * 3);
+        }
+
+        if (this.attackElapsed >= 0.72) {
+          this.state = 'idle';
+        }
+        this.finishFrame(dt);
+        return;
+      }
+
+      if (this.charClass === 'gunner') {
+        // Crimson Railgun: charge 0.14s then fire giant full-screen laser beam!
+        this.updatePhysics(dt, bounds);
+
+        if (this.attackElapsed >= 0.14 && this.attackElapsed < 0.64) {
+          this.drawRailgunBeam();
+          this.spinTickTimer -= dt;
+          if (this.spinTickTimer <= 0 && this.skillMultiTicks < 5) {
+            this.skillMultiTicks += 1;
+            this.spinTickTimer = 0.095;
+            soundManager.playGunshot();
+            const hits = combat.resolveAttack(
+              {
+                id: combat.nextAttackId(),
+                attacker: this,
+                offsetX: 460,
+                halfWidth: 460,
+                depthTolerance: 56,
+                minZ: 0,
+                maxZ: 150,
+                damage: Math.round(34 * this.damageMult),
+                knockbackX: 165,
+                launchZ: this.skillMultiTicks === 5 ? 360 : 80,
+                hitstun: 0.34,
+                hitstop: 0.022,
+                shakeIntensity: 0.007,
+                critChance: 0.32 + this.critBonus,
+                color: 0xf43f5e,
+              },
+              enemies,
+              true,
+            );
+            if (hits > 0) this.addAwakening(hits * 3);
+          }
+        } else {
+          this.clearRailgunBeam();
+        }
+
+        if (this.attackElapsed >= 0.72) {
+          this.clearRailgunBeam();
+          this.state = 'idle';
+        }
+        this.finishFrame(dt);
+        return;
+      }
+
+      // Knight: Meteor Slam
       if (this.vz < 0 && !this.meteorSlammed) {
         this.vz -= 2800 * dt;
       }
@@ -1365,9 +1632,93 @@ export class Player extends Actor implements CombatTarget {
     this.spawnDust(this.x + this.facing * 20, this.y, 14);
   }
 
+  private spawnPhantomXSlash(x: number, y: number, color: number): void {
+    const g = this.scene.add.graphics().setPosition(x, y).setDepth(y + 40);
+    g.lineStyle(8, color, 0.85);
+    g.lineBetween(-48, -42, 48, 42);
+    g.lineBetween(-48, 42, 48, -42);
+    g.lineStyle(3, 0xffffff, 0.95);
+    g.lineBetween(-42, -36, 42, 36);
+    g.lineBetween(-42, 36, 42, -36);
+
+    this.scene.tweens.add({
+      targets: g,
+      scale: 1.45,
+      alpha: 0,
+      duration: 210,
+      ease: 'Cubic.easeOut',
+      onComplete: () => g.destroy(),
+    });
+  }
+
+  private drawRailgunBeam(): void {
+    if (!this.railgunBeam) {
+      this.railgunBeam = this.scene.add.graphics().setDepth(this.y + 30);
+    }
+    const g = this.railgunBeam;
+    g.clear();
+    const startX = this.x + this.facing * 42;
+    const beamY = this.y - this.z - 52;
+    const endX = startX + this.facing * 920;
+    const pulse = 1 + Math.sin(this.attackElapsed * 65) * 0.25;
+
+    g.lineStyle(40 * pulse, 0xf43f5e, 0.45);
+    g.lineBetween(startX, beamY, endX, beamY);
+    g.lineStyle(22 * pulse, 0x38bdf8, 0.85);
+    g.lineBetween(startX, beamY, endX, beamY);
+    g.lineStyle(9 * pulse, 0xffffff, 1);
+    g.lineBetween(startX, beamY, endX, beamY);
+  }
+
   private spawnAwakeningExplosion(): void {
-    // Massive screen-wide radial shockwave + energy slashes
     const color = this.profile.accentColor;
+
+    if (this.charClass === 'assassin') {
+      // Phantom Blade Storm: 16 lightning X-slashes across the entire arena!
+      for (let i = 0; i < 16; i++) {
+        const sx = this.x + Phaser.Math.Between(-480, 480);
+        const sy = this.y + Phaser.Math.Between(-110, 80);
+        this.scene.time.delayedCall(i * 22, () => {
+          this.spawnPhantomXSlash(sx, sy - 36, i % 2 === 0 ? 0xe879f9 : 0xfef08a);
+        });
+      }
+      return;
+    }
+
+    if (this.charClass === 'gunner') {
+      // Orbital Crimson Cannon: 5 giant satellite beams crashing from sky!
+      const offsets = [-360, -180, 0, 180, 360];
+      offsets.forEach((dx, idx) => {
+        this.scene.time.delayedCall(idx * 60, () => {
+          const bx = this.x + dx;
+          const beam = this.scene.add
+            .rectangle(bx, this.y - 260, 74, 580, idx % 2 === 0 ? 0xf43f5e : 0x38bdf8, 0.82)
+            .setDepth(1420);
+          const core = this.scene.add
+            .rectangle(bx, this.y - 260, 26, 580, 0xffffff, 0.96)
+            .setDepth(1425);
+          const impact = this.scene.add
+            .ellipse(bx, this.y, 130, 52, 0xfef08a, 0.65)
+            .setDepth(1415);
+
+          this.scene.tweens.add({
+            targets: [beam, core, impact],
+            scaleX: 1.9,
+            alpha: 0,
+            duration: 380,
+            ease: 'Cubic.easeOut',
+            onComplete: () => {
+              beam.destroy();
+              core.destroy();
+              impact.destroy();
+            },
+          });
+        });
+      });
+      return;
+    }
+
+    // Knight: Crimson Apocalypse shockwave + crimson pillars
     const ring = this.scene.add
       .ellipse(this.x, this.y - 30, 160, 70, color, 0.4)
       .setStrokeStyle(8, 0xfef08a, 1)
