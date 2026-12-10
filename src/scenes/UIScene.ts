@@ -102,14 +102,19 @@ export class UIScene extends Phaser.Scene {
     panel.lineStyle(2, 0x8f1530, 0.85);
     panel.strokeRoundedRect(20, 18, 356, 108, 10);
 
-    panel.fillStyle(0xb91c3a, 1);
-    panel.fillCircle(58, 72, 24);
-    panel.lineStyle(2, 0xe5b85c, 0.9);
-    panel.strokeCircle(58, 72, 24);
-
-    this.add
-      .text(58, 72, '⚔', { fontSize: '22px', color: '#ffffff' })
-      .setOrigin(0.5);
+    const portraitKey = `portrait_${this.charClass}`;
+    if (this.textures.exists(portraitKey)) {
+      this.add.image(58, 72, portraitKey).setDisplaySize(56, 56);
+      this.add.rectangle(58, 72, 56, 56).setStrokeStyle(2.5, 0xe5b85c, 0.95);
+    } else {
+      panel.fillStyle(0xb91c3a, 1);
+      panel.fillCircle(58, 72, 24);
+      panel.lineStyle(2, 0xe5b85c, 0.9);
+      panel.strokeCircle(58, 72, 24);
+      this.add
+        .text(58, 72, '⚔', { fontSize: '22px', color: '#ffffff' })
+        .setOrigin(0.5);
+    }
 
     this.classTitleText = this.add.text(94, 26, '크림슨 나이트', {
       fontSize: '15px',

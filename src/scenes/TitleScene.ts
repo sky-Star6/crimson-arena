@@ -28,22 +28,17 @@ export class TitleScene extends Phaser.Scene {
     this.shopContainer = null;
     this.selectedClass = saveManager.getData().selectedClass;
 
-    // Background sky & crimson moon
-    const bg = this.add.graphics();
-    bg.fillGradientStyle(0x090307, 0x090307, 0x2b0a18, 0x160710, 1);
-    bg.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
-    const moonGlow = this.add.circle(GAME_WIDTH / 2, 130, 165, 0xb91c3a, 0.16);
-    this.tweens.add({
-      targets: moonGlow,
-      scale: 1.08,
-      alpha: 0.24,
-      duration: 2400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-    this.add.circle(GAME_WIDTH / 2, 130, 96, 0xd92648, 0.88);
+    // Illustrated 2D Dark-Fantasy Arena Backdrop
+    if (this.textures.exists('arena_bg')) {
+      this.add
+        .image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'arena_bg')
+        .setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+      this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x0a0308, 0.52);
+    } else {
+      const bg = this.add.graphics();
+      bg.fillGradientStyle(0x090307, 0x090307, 0x2b0a18, 0x160710, 1);
+      bg.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
 
     for (let i = 0; i < 20; i++) {
       const ember = this.add.circle(
@@ -149,41 +144,47 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const classes: CharacterClass[] = ['knight', 'assassin', 'gunner'];
-    const cardW = 310;
-    const cardH = 225;
-    const gap = 36;
+    const cardW = 316;
+    const cardH = 278;
+    const gap = 32;
     const startX = GAME_WIDTH / 2 - (cardW + gap);
-    const y = 322;
+    const y = 338;
 
     classes.forEach((cls, idx) => {
       const profile = CLASS_PROFILES[cls];
       const x = startX + idx * (cardW + gap);
 
       const card = this.add
-        .rectangle(x, y, cardW, cardH, 0x160a12, 0.88)
-        .setStrokeStyle(3, profile.accentColor, 0.5)
+        .rectangle(x, y, cardW, cardH, 0x140810, 0.9)
+        .setStrokeStyle(3, profile.accentColor, 0.55)
         .setInteractive({ useHandCursor: true });
 
       this.classCards.set(cls, card);
 
-      // Class icon emblem
-      const icon = cls === 'knight' ? '⚔' : cls === 'assassin' ? '🗡' : '🔫';
-      this.add
-        .circle(x, y - 66, 26, profile.accentColor, 0.25)
-        .setStrokeStyle(2, profile.accentColor, 0.9);
-      this.add.text(x, y - 66, icon, { fontSize: '24px' }).setOrigin(0.5);
+      // Anime Character Portrait in upper card frame
+      const portraitKey = `portrait_${cls}`;
+      if (this.textures.exists(portraitKey)) {
+        this.add
+          .image(x, y - 58, portraitKey)
+          .setDisplaySize(cardW - 20, 146);
+        this.add
+          .rectangle(x, y - 58, cardW - 20, 146)
+          .setStrokeStyle(2, profile.accentColor, 0.85);
+      }
 
       this.add
-        .text(x, y - 22, profile.name, {
-          fontSize: '21px',
+        .text(x, y + 32, profile.name, {
+          fontSize: '20px',
           fontStyle: 'bold',
           color: '#ffffff',
+          stroke: '#160a12',
+          strokeThickness: 4,
         })
         .setOrigin(0.5);
 
       this.add
-        .text(x, y + 6, profile.subtitle, {
-          fontSize: '13px',
+        .text(x, y + 56, profile.subtitle, {
+          fontSize: '12px',
           fontStyle: 'bold',
           color: profile.accentHex,
         })
@@ -193,19 +194,19 @@ export class TitleScene extends Phaser.Scene {
       this.add
         .text(
           x,
-          y + 38,
+          y + 88,
           `A ${skillSet.wave.name} · S ${skillSet.spin.name}\nD ${skillSet.meteor.name}`,
           {
             fontSize: '12px',
             color: '#e2e8f0',
             align: 'center',
-            lineSpacing: 5,
+            lineSpacing: 4,
           },
         )
         .setOrigin(0.5);
 
       this.add
-        .text(x, y + 88, `F 각성기: ${profile.ultName}`, {
+        .text(x, y + 122, `F 각성기: ${profile.ultName}`, {
           fontSize: '12px',
           fontStyle: 'bold',
           color: '#fde047',
@@ -235,7 +236,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private buildModeButtons(): void {
-    const y = 550;
+    const y = 574;
 
     // 1. Dungeon Mode Button
     const dungeonBtn = this.add

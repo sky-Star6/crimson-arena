@@ -560,19 +560,57 @@ export class DungeonScene extends Phaser.Scene {
 
   private showAwakeningCutIn(title: string, accentColor: number): void {
     const dim = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050206, 0.58)
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050206, 0.65)
       .setScrollFactor(0)
       .setDepth(2100);
 
+    const bandY = GAME_HEIGHT / 2 - 20;
     const band = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, GAME_WIDTH, 130, accentColor, 0.88)
+      .rectangle(GAME_WIDTH / 2, bandY, GAME_WIDTH, 186, 0x12060c, 0.92)
+      .setStrokeStyle(4, accentColor, 1)
+      .setScrollFactor(0)
+      .setDepth(2104)
+      .setScale(1, 0.1);
+
+    const accentStripe = this.add
+      .rectangle(GAME_WIDTH / 2, bandY, GAME_WIDTH, 166, accentColor, 0.24)
       .setScrollFactor(0)
       .setDepth(2105)
       .setScale(1, 0.1);
 
+    const cutInTargets: Phaser.GameObjects.GameObject[] = [dim, band, accentStripe];
+
+    // Anime Portrait Cut-In sliding in from the left!
+    const portraitKey = `portrait_${this.charClass}`;
+    if (this.textures.exists(portraitKey)) {
+      const portrait = this.add
+        .image(140, bandY, portraitKey)
+        .setDisplaySize(290, 218)
+        .setScrollFactor(0)
+        .setDepth(2108)
+        .setAlpha(0);
+
+      const frame = this.add
+        .rectangle(140, bandY, 290, 218)
+        .setStrokeStyle(4, 0xfef08a, 0.95)
+        .setScrollFactor(0)
+        .setDepth(2109)
+        .setAlpha(0);
+
+      cutInTargets.push(portrait, frame);
+
+      this.tweens.add({
+        targets: [portrait, frame],
+        x: 270,
+        alpha: 1,
+        duration: 190,
+        ease: 'Back.easeOut',
+      });
+    }
+
     const label = this.add
-      .text(GAME_WIDTH / 2 - 180, GAME_HEIGHT / 2 - 20, `⚡ AWAKENING — ${title} ⚡`, {
-        fontSize: '42px',
+      .text(GAME_WIDTH / 2 + 260, bandY - 12, `⚡ ${title} ⚡`, {
+        fontSize: '46px',
         fontStyle: 'bold italic',
         color: '#ffffff',
         stroke: '#160a12',
@@ -583,28 +621,42 @@ export class DungeonScene extends Phaser.Scene {
       .setDepth(2110)
       .setAlpha(0);
 
+    const subLabel = this.add
+      .text(GAME_WIDTH / 2 + 260, bandY + 42, 'CRIMSON AWAKENING', {
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        letterSpacing: 6,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(2110)
+      .setAlpha(0);
+
+    cutInTargets.push(label, subLabel);
+
     this.tweens.add({
-      targets: band,
+      targets: [band, accentStripe],
       scaleY: 1,
       duration: 140,
       ease: 'Back.easeOut',
     });
     this.tweens.add({
-      targets: label,
-      x: GAME_WIDTH / 2,
+      targets: [label, subLabel],
+      x: GAME_WIDTH / 2 + 135,
       alpha: 1,
-      duration: 180,
+      duration: 190,
       ease: 'Cubic.easeOut',
       onComplete: () => {
         this.tweens.add({
-          targets: [dim, band, label],
+          targets: cutInTargets,
           alpha: 0,
-          delay: 420,
+          delay: 500,
           duration: 240,
           onComplete: () => {
-            dim.destroy();
-            band.destroy();
-            label.destroy();
+            for (const obj of cutInTargets) {
+              obj.destroy();
+            }
           },
         });
       },
@@ -668,6 +720,35 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private buildArenaBackdrop(): void {
+    if (this.textures.exists('arena_bg')) {
+      // Seamless mirrored 2D anime arena segments spanning the entire 3-room WORLD_WIDTH
+      const segmentW = GAME_WIDTH;
+      for (let i = 0; i < 3; i++) {
+        const bg = this.add
+          .image(segmentW / 2 + i * segmentW, GAME_HEIGHT / 2, 'arena_bg')
+          .setDisplaySize(segmentW, GAME_HEIGHT)
+          .setDepth(-90);
+        if (i % 2 === 1) {
+          bg.setFlipX(true);
+        }
+      }
+
+      // Subtle floor readability overlay & crimson combat zone border
+      const floorOverlay = this.add.graphics().setDepth(-40);
+      floorOverlay.fillStyle(0x0a0409, 0.22);
+      floorOverlay.fillRect(0, FLOOR_MIN_Y, WORLD_WIDTH, FLOOR_MAX_Y - FLOOR_MIN_Y + 24);
+      floorOverlay.lineStyle(2, 0x9f1239, 0.55);
+      floorOverlay.lineBetween(0, FLOOR_MIN_Y, WORLD_WIDTH, FLOOR_MIN_Y);
+      floorOverlay.lineBetween(0, FLOOR_MAX_Y + 24, WORLD_WIDTH, FLOOR_MAX_Y + 24);
+
+      const circleX = this.mode === 'endless' ? GAME_WIDTH / 2 : 2760;
+      floorOverlay.lineStyle(4, 0xe11d48, 0.45);
+      floorOverlay.strokeEllipse(circleX, 545, 420, 150);
+      floorOverlay.lineStyle(2, 0xfef08a, 0.3);
+      floorOverlay.strokeEllipse(circleX, 545, 290, 102);
+      return;
+    }
+
     const sky = this.add.graphics().setScrollFactor(0).setDepth(-100);
     sky.fillGradientStyle(0x0b0409, 0x0b0409, 0x2a0b18, 0x2a0b18, 1);
     sky.fillRect(0, 0, GAME_WIDTH, FLOOR_MIN_Y);

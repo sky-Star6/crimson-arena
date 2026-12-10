@@ -133,12 +133,15 @@ crimson_arena/
 ├── package.json                # Phaser 3, TypeScript, Vite 설정
 ├── vercel.json                 # Vercel Vite 정적 배포 설정
 ├── index.html                  # 진입점 (모바일 뷰포트·PWA·가로모드 안내 포함)
+├── public/
+│   └── assets/                 # 2D 다크 판타지 애니풍 투기장 배경 & 3직업 초상화/컷인
 └── src/
     ├── main.ts                 # Phaser 게임 인스턴스 & Scale Manager 설정
     ├── style.css               # 반응형 및 모바일 가로모드 안내 스타일
     ├── config/
     │   └── gameConfig.ts       # 3개 직업 프로필, 9개 전용 스킬, 던전 3개 방 설정
     ├── scenes/
+    │   ├── BootScene.ts        # 2D 애니 배경·초상화 에셋 프리로딩 & 로딩 바
     │   ├── TitleScene.ts       # 타이틀 화면, 직업 3종 선택, 모드 선택, 영구 강화 상점
     │   ├── DungeonScene.ts     # 메인 전투 씬 (던전 3개 방, 무한 투기장, 드랍, 각성 컷인)
     │   └── UIScene.ts          # HUD, 보스 HP 바, 직업별 스킬/각성 슬롯, 모바일 가상 패드
@@ -198,3 +201,4 @@ crimson_arena/
 ## 8. 업데이트 이력 (Changelog)
 * **2026-12-07**: Phase 1 ~ Phase 5 완료 (2.5D 코어, 평타 콤보·어퍼컷·히트스톱, 3개 방 던전·보스전, Web Audio SFX/BGM, 모바일 최적화, GitHub 등록 및 Vercel 프로덕션 배포)
 * **2026-12-10**: Phase 6 확장 업데이트 완료 & 배포 (3개 직업 선택, 아이템 드랍·영구 강화 상점, 무한 투기장 모드, 무적 회피 `V` & 각성기 `F` 컷인, 직업별 9개 전용 스킬 및 3종 고유 각성기 연출)
+* **2026-12-10 (아트 1단계)**: 2D 다크 판타지 애니메이션풍 투기장 배경(`arena_bg`) + 3직업 초상화(`portrait_knight/assassin/gunner`) 웹 경량 최적화(30.8MB→0.82MB) 및 `BootScene` 프리로딩·타이틀 카드·HUD·각성기 컷인 적용 & 배포
