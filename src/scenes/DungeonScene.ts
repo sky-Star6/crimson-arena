@@ -559,40 +559,41 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private showAwakeningCutIn(title: string, accentColor: number): void {
+    // Brief subtle dim so the battlefield & awakening explosion remain clearly visible
     const dim = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050206, 0.65)
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050206, 0.35)
       .setScrollFactor(0)
       .setDepth(2100);
 
-    const bandY = GAME_HEIGHT / 2 - 20;
+    // Sleek upper-screen anime cut-in banner (keeps the arena floor & skill VFX unobstructed!)
+    const bandY = 172;
     const band = this.add
-      .rectangle(GAME_WIDTH / 2, bandY, GAME_WIDTH, 186, 0x12060c, 0.92)
-      .setStrokeStyle(4, accentColor, 1)
+      .rectangle(GAME_WIDTH / 2, bandY, GAME_WIDTH, 128, 0x12060c, 0.9)
+      .setStrokeStyle(3, accentColor, 1)
       .setScrollFactor(0)
       .setDepth(2104)
       .setScale(1, 0.1);
 
     const accentStripe = this.add
-      .rectangle(GAME_WIDTH / 2, bandY, GAME_WIDTH, 166, accentColor, 0.24)
+      .rectangle(GAME_WIDTH / 2, bandY, GAME_WIDTH, 114, accentColor, 0.22)
       .setScrollFactor(0)
       .setDepth(2105)
       .setScale(1, 0.1);
 
     const cutInTargets: Phaser.GameObjects.GameObject[] = [dim, band, accentStripe];
 
-    // Anime Portrait Cut-In sliding in from the left!
     const portraitKey = `portrait_${this.charClass}`;
     if (this.textures.exists(portraitKey)) {
       const portrait = this.add
         .image(140, bandY, portraitKey)
-        .setDisplaySize(290, 218)
+        .setDisplaySize(196, 146)
         .setScrollFactor(0)
         .setDepth(2108)
         .setAlpha(0);
 
       const frame = this.add
-        .rectangle(140, bandY, 290, 218)
-        .setStrokeStyle(4, 0xfef08a, 0.95)
+        .rectangle(140, bandY, 196, 146)
+        .setStrokeStyle(3, 0xfef08a, 0.95)
         .setScrollFactor(0)
         .setDepth(2109)
         .setAlpha(0);
@@ -601,20 +602,20 @@ export class DungeonScene extends Phaser.Scene {
 
       this.tweens.add({
         targets: [portrait, frame],
-        x: 270,
+        x: 245,
         alpha: 1,
-        duration: 190,
+        duration: 150,
         ease: 'Back.easeOut',
       });
     }
 
     const label = this.add
-      .text(GAME_WIDTH / 2 + 260, bandY - 12, `⚡ ${title} ⚡`, {
-        fontSize: '46px',
+      .text(GAME_WIDTH / 2 + 240, bandY - 12, `⚡ ${title} ⚡`, {
+        fontSize: '38px',
         fontStyle: 'bold italic',
         color: '#ffffff',
         stroke: '#160a12',
-        strokeThickness: 8,
+        strokeThickness: 7,
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -622,11 +623,11 @@ export class DungeonScene extends Phaser.Scene {
       .setAlpha(0);
 
     const subLabel = this.add
-      .text(GAME_WIDTH / 2 + 260, bandY + 42, 'CRIMSON AWAKENING', {
-        fontSize: '18px',
+      .text(GAME_WIDTH / 2 + 240, bandY + 30, 'CRIMSON AWAKENING', {
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#fde047',
-        letterSpacing: 6,
+        letterSpacing: 5,
       })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -638,21 +639,22 @@ export class DungeonScene extends Phaser.Scene {
     this.tweens.add({
       targets: [band, accentStripe],
       scaleY: 1,
-      duration: 140,
+      duration: 120,
       ease: 'Back.easeOut',
     });
     this.tweens.add({
       targets: [label, subLabel],
-      x: GAME_WIDTH / 2 + 135,
+      x: GAME_WIDTH / 2 + 95,
       alpha: 1,
-      duration: 190,
+      duration: 150,
       ease: 'Cubic.easeOut',
       onComplete: () => {
+        // Fast fade-out right before the awakening explosion erupts!
         this.tweens.add({
           targets: cutInTargets,
           alpha: 0,
-          delay: 500,
-          duration: 240,
+          delay: 260,
+          duration: 180,
           onComplete: () => {
             for (const obj of cutInTargets) {
               obj.destroy();

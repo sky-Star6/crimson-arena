@@ -703,7 +703,8 @@ export class Player extends Actor implements CombatTarget {
       this.attackElapsed += dt;
       this.updatePhysics(dt, bounds);
 
-      if (!this.ultBurstFired && this.attackElapsed >= 0.42) {
+      // Fire the big arena explosion right as the cut-in clears!
+      if (!this.ultBurstFired && this.attackElapsed >= 0.48) {
         this.ultBurstFired = true;
         this.spawnAwakeningExplosion();
         soundManager.playSkill('meteor');
@@ -732,7 +733,7 @@ export class Player extends Actor implements CombatTarget {
         );
       }
 
-      if (this.attackElapsed >= 0.92) {
+      if (this.attackElapsed >= 1.05) {
         this.state = 'idle';
       }
       this.finishFrame(dt);
