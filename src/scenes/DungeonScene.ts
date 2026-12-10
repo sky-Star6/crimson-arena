@@ -2,19 +2,29 @@ import Phaser from 'phaser';
 import { Actor, WorldBounds } from '../entities/Actor';
 import {
   ARENA_MARGIN_X,
+  CharacterClass,
   DUNGEON_ROOMS,
   FLOOR_MAX_Y,
   FLOOR_MIN_Y,
   GAME_HEIGHT,
   GAME_WIDTH,
+  GameMode,
+  PLAYER_CONFIG,
   WORLD_WIDTH,
 } from '../config/gameConfig';
 import { Player } from '../entities/Player';
 import { Enemy } from '../entities/Enemy';
 import { Projectile, ProjectileConfig } from '../entities/Projectile';
+import { DropItem } from '../entities/DropItem';
 import { InputManager, SkillSlot } from '../systems/InputManager';
 import { ComboRank, CombatSystem } from '../systems/CombatSystem';
 import { soundManager } from '../systems/SoundManager';
+import { saveManager } from '../systems/SaveManager';
+
+export interface DungeonSceneData {
+  charClass?: CharacterClass;
+  mode?: GameMode;
+}
 
 export interface BossHudInfo {
   name: string;
@@ -24,37 +34,49 @@ export interface BossHudInfo {
 }
 
 export interface PlayerHudSnapshot {
+  className: string;
+  accentHex: string;
   state: string;
   hp: number;
   maxHp: number;
   mp: number;
   maxMp: number;
+  awakening: number;
+  ultName: string;
+  gold: number;
   combo: number;
   rank: ComboRank;
   roomTitle: string;
   enemiesRemaining: number;
   showGoArrow: boolean;
   cooldowns: Record<SkillSlot, number>;
+  dodgeCooldown: number;
   boss: BossHudInfo | null;
 }
 
 export interface StageResultData {
   victory: boolean;
+  mode: GameMode;
+  charClass: CharacterClass;
+  waveReached: number;
   clearTimeSec: number;
   maxCombo: number;
   hitsTaken: number;
+  goldEarned: number;
   finalRank: ComboRank;
 }
 
 /**
- * 크림슨 아레나 메인 전투 씬 (Phase 3: 3개 방 던전 진행, 스킬 3종, 궁수 & 오크 워로드 보스전)
+ * 크림슨 아레나 메인 전투 씬 (Phase 6: 던전 3개 방 + 무한 투기장 + 드랍 아이템 + 각성기 컷인)
  */
 export class DungeonScene extends Phaser.Scene {
   public inputManager!: InputManager;
   private combatSystem!: CombatSystem;
   private player!: Player;
   private enemies: Enemy[] = [];
+  private droppedEnemies = new Set<Enemy>();
   private projectiles: Projectile[] = [];
+  private drops: DropItem[] = [];
   private cameraTarget!: Phaser.GameObjects.Zone;
   private embers: Array<{
     obj: Phaser.GameObjects.Arc;
@@ -64,11 +86,18 @@ export class DungeonScene extends Phaser.Scene {
   }> = [];
   private props: Actor[] = [];
 
-  // 3-Room progression state
+  private charClass: CharacterClass = 'knight';
+  private mode: GameMode = 'dungeon';
+
+  // Dungeon / Endless progression
   private currentRoomIndex = 0;
   private roomCleared = false;
+  private endlessWave = 0;
+  private endlessNextScheduled = false;
+  private goldEarned = 0;
   private elapsedRunTime = 0;
   private runFinished = false;
+
   private activeBounds: WorldBounds = {
     minX: ARENA_MARGIN_X,
     maxX: DUNGEON_ROOMS[0].maxX - ARENA_MARGIN_X,
@@ -80,13 +109,23 @@ export class DungeonScene extends Phaser.Scene {
     super('DungeonScene');
   }
 
+  public init(data?: DungeonSceneData): void {
+    this.charClass = data?.charClass ?? saveManager.getData().selectedClass;
+    this.mode = data?.mode ?? 'dungeon';
+  }
+
   public create(): void {
     this.enemies = [];
+    this.droppedEnemies.clear();
     this.projectiles = [];
+    this.drops = [];
     this.props = [];
     this.embers = [];
     this.currentRoomIndex = 0;
     this.roomCleared = false;
+    this.endlessWave = 0;
+    this.endlessNextScheduled = false;
+    this.goldEarned = 0;
     this.elapsedRunTime = 0;
     this.runFinished = false;
 
@@ -99,16 +138,26 @@ export class DungeonScene extends Phaser.Scene {
     this.buildArenaProps();
     this.spawnEmbers();
 
-    this.player = new Player(this, 220, 540);
+    this.player = new Player(this, 240, 540, this.charClass);
 
     this.cameraTarget = this.add.zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, 10, 10);
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, GAME_HEIGHT);
     this.cameras.main.startFollow(this.cameraTarget, true, 0.12, 1);
 
-    this.enterRoom(0);
+    if (this.mode === 'endless') {
+      this.activeBounds = {
+        minX: ARENA_MARGIN_X,
+        maxX: GAME_WIDTH - ARENA_MARGIN_X,
+        minY: FLOOR_MIN_Y,
+        maxY: FLOOR_MAX_Y,
+      };
+      this.spawnEndlessWave(1);
+    } else {
+      this.enterRoom(0);
+    }
+
     soundManager.playBgm('dungeon');
 
-    // Launch HUD + Mobile Virtual Pad overlay
     if (this.scene.isActive('UIScene')) {
       this.scene.stop('UIScene');
     }
@@ -155,6 +204,48 @@ export class DungeonScene extends Phaser.Scene {
     }
   }
 
+  private spawnEndlessWave(wave: number): void {
+    this.endlessWave = wave;
+    const isBossWave = wave % 3 === 0;
+
+    if (isBossWave) {
+      this.showBanner(`⚠ WAVE ${wave} — BOSS: 오크 워로드`, '#fb7185');
+      soundManager.playBossWarning();
+      soundManager.playBgm('boss');
+      this.cameras.main.shake(260, 0.008);
+      this.enemies.push(new Enemy(this, 1060, 540, 'boss'));
+      const escortCount = Math.min(4, 1 + Math.floor(wave / 3));
+      for (let i = 0; i < escortCount; i++) {
+        this.enemies.push(
+          new Enemy(
+            this,
+            Phaser.Math.Between(760, 1140),
+            Phaser.Math.Between(FLOOR_MIN_Y + 25, FLOOR_MAX_Y - 25),
+            i % 2 === 0 ? 'goblin' : 'archer',
+          ),
+        );
+      }
+    } else {
+      this.showBanner(`ENDLESS WAVE ${wave}`, '#fde68a');
+      soundManager.playBgm('dungeon');
+      const count = Math.min(7, 2 + wave);
+      for (let i = 0; i < count; i++) {
+        const isArcher = wave >= 2 && i % 3 === 2;
+        const spawnX = i % 2 === 0 ? Phaser.Math.Between(820, 1160) : Phaser.Math.Between(120, 420);
+        // Avoid spawning right on top of the player
+        const safeX = Math.abs(spawnX - this.player.x) < 180 ? 1080 : spawnX;
+        this.enemies.push(
+          new Enemy(
+            this,
+            safeX,
+            Phaser.Math.Between(FLOOR_MIN_Y + 25, FLOOR_MAX_Y - 25),
+            isArcher ? 'archer' : 'goblin',
+          ),
+        );
+      }
+    }
+  }
+
   public override update(time: number, delta: number): void {
     const dt = Math.min(delta / 1000, 0.05);
 
@@ -176,6 +267,7 @@ export class DungeonScene extends Phaser.Scene {
           spawnProjectile: (cfg) => this.spawnProjectile(cfg),
           pullNearbyEnemies: (px, py, radius, strength, stepDt) =>
             this.pullNearbyEnemies(px, py, radius, strength, stepDt),
+          triggerAwakeningCutIn: (title, color) => this.showAwakeningCutIn(title, color),
         },
       );
 
@@ -183,16 +275,42 @@ export class DungeonScene extends Phaser.Scene {
         enemy.update(dt, this.player, this.combatSystem, this.activeBounds, {
           spawnProjectile: (cfg) => this.spawnProjectile(cfg),
         });
+
+        // Trigger item drops once when an enemy dies
+        if (enemy.isDead() && !this.droppedEnemies.has(enemy)) {
+          this.droppedEnemies.add(enemy);
+          this.spawnEnemyDrops(enemy);
+        }
       }
 
       // Update projectiles
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
         const proj = this.projectiles[i];
         const targets = proj.owner === 'player' ? this.enemies : [this.player];
-        proj.update(dt, this.combatSystem, targets);
+        const hits = proj.update(dt, this.combatSystem, targets);
+        if (hits > 0 && proj.owner === 'player') {
+          this.player.mp = Math.min(
+            this.player.maxMp,
+            this.player.mp + hits * (PLAYER_CONFIG.mpOnHit * 0.75),
+          );
+          this.player.addAwakening(hits * 4);
+        }
         if (!proj.alive || proj.x < 0 || proj.x > WORLD_WIDTH) {
           proj.destroy();
           this.projectiles.splice(i, 1);
+        }
+      }
+
+      // Update ground drop items
+      for (let i = this.drops.length - 1; i >= 0; i--) {
+        const drop = this.drops[i];
+        const picked = drop.update(dt, this.player.x, this.player.y, this.activeBounds);
+        if (picked) {
+          this.collectDrop(drop);
+        }
+        if (drop.isExpired()) {
+          drop.destroy();
+          this.drops.splice(i, 1);
         }
       }
 
@@ -204,23 +322,27 @@ export class DungeonScene extends Phaser.Scene {
         }
       }
 
-      this.updateRoomProgression();
+      this.updateProgression();
     }
 
-    // Smooth horizontal camera constrained to unlocked area
-    const currentRoom = DUNGEON_ROOMS[this.currentRoomIndex];
-    const camMinX = currentRoom.minX + GAME_WIDTH / 2;
-    const camMaxX = this.roomCleared
-      ? WORLD_WIDTH - GAME_WIDTH / 2
-      : Math.max(camMinX, currentRoom.maxX - GAME_WIDTH / 2);
+    // Smooth camera follow
+    if (this.mode === 'endless') {
+      this.cameraTarget.x = GAME_WIDTH / 2;
+    } else {
+      const currentRoom = DUNGEON_ROOMS[this.currentRoomIndex];
+      const camMinX = currentRoom.minX + GAME_WIDTH / 2;
+      const camMaxX = this.roomCleared
+        ? WORLD_WIDTH - GAME_WIDTH / 2
+        : Math.max(camMinX, currentRoom.maxX - GAME_WIDTH / 2);
 
-    const lookAhead = this.player.facing * 85;
-    const desiredCamX = Phaser.Math.Clamp(this.player.x + lookAhead, camMinX, camMaxX);
-    this.cameraTarget.x = Phaser.Math.Linear(
-      this.cameraTarget.x,
-      desiredCamX,
-      Math.min(1, 6 * dt),
-    );
+      const lookAhead = this.player.facing * 85;
+      const desiredCamX = Phaser.Math.Clamp(this.player.x + lookAhead, camMinX, camMaxX);
+      this.cameraTarget.x = Phaser.Math.Linear(
+        this.cameraTarget.x,
+        desiredCamX,
+        Math.min(1, 6 * dt),
+      );
+    }
 
     // Ambient embers
     for (const ember of this.embers) {
@@ -232,22 +354,35 @@ export class DungeonScene extends Phaser.Scene {
       }
     }
 
-    // Build HUD snapshot
     const aliveEnemies = this.enemies.filter((e) => !e.isDead());
     const bossEntity = this.enemies.find((e) => e.archetype === 'boss' && !e.isDead()) ?? null;
 
+    const roomTitle =
+      this.mode === 'endless'
+        ? `ENDLESS — WAVE ${this.endlessWave} (최고 ${saveManager.getData().bestEndlessWave})`
+        : DUNGEON_ROOMS[this.currentRoomIndex].title;
+
     const snapshot: PlayerHudSnapshot = {
+      className: this.player.profile.name,
+      accentHex: this.player.profile.accentHex,
       state: this.player.state,
       hp: this.player.hp,
       maxHp: this.player.maxHp,
       mp: this.player.mp,
       maxMp: this.player.maxMp,
+      awakening: this.player.awakening,
+      ultName: this.player.profile.ultName,
+      gold: saveManager.getData().gold,
       combo: this.combatSystem.comboCount,
       rank: this.combatSystem.getComboRank(),
-      roomTitle: DUNGEON_ROOMS[this.currentRoomIndex].title,
+      roomTitle,
       enemiesRemaining: aliveEnemies.length,
-      showGoArrow: this.roomCleared && this.currentRoomIndex < DUNGEON_ROOMS.length - 1,
+      showGoArrow:
+        this.mode === 'dungeon' &&
+        this.roomCleared &&
+        this.currentRoomIndex < DUNGEON_ROOMS.length - 1,
       cooldowns: { ...this.player.cooldowns },
+      dodgeCooldown: this.player.dodgeCooldown,
       boss: bossEntity
         ? {
             name: bossEntity.displayName,
@@ -260,14 +395,80 @@ export class DungeonScene extends Phaser.Scene {
     this.events.emit('player-hud-update', snapshot);
   }
 
-  private updateRoomProgression(): void {
+  private spawnEnemyDrops(enemy: Enemy): void {
+    if (enemy.archetype === 'boss') {
+      this.drops.push(
+        new DropItem(this, enemy.x, enemy.y, 'gold', 85),
+        new DropItem(this, enemy.x - 24, enemy.y, 'hp', 65),
+        new DropItem(this, enemy.x + 24, enemy.y, 'mp', 50),
+      );
+      return;
+    }
+
+    // Guaranteed gold coin
+    const goldAmt = enemy.archetype === 'archer' ? 22 : 16;
+    this.drops.push(new DropItem(this, enemy.x, enemy.y, 'gold', goldAmt));
+
+    // 40% chance for HP or MP potion
+    const roll = Math.random();
+    if (roll < 0.24) {
+      this.drops.push(new DropItem(this, enemy.x + 12, enemy.y, 'hp', 45));
+    } else if (roll < 0.4) {
+      this.drops.push(new DropItem(this, enemy.x + 12, enemy.y, 'mp', 35));
+    }
+  }
+
+  private collectDrop(drop: DropItem): void {
+    soundManager.playPickup();
+    let label = '';
+    let color = '#fde047';
+
+    if (drop.kind === 'hp') {
+      this.player.heal(drop.amount, 0);
+      label = `+${drop.amount} HP`;
+      color = '#fb7185';
+    } else if (drop.kind === 'mp') {
+      this.player.heal(0, drop.amount);
+      label = `+${drop.amount} MP`;
+      color = '#7dd3fc';
+    } else {
+      saveManager.addGold(drop.amount);
+      this.goldEarned += drop.amount;
+      label = `+${drop.amount} G`;
+      color = '#fde047';
+    }
+
+    const txt = this.add
+      .text(this.player.x, this.player.y - this.player.z - 104, label, {
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color,
+        stroke: '#160a12',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(1600);
+
+    this.tweens.add({
+      targets: txt,
+      y: txt.y - 38,
+      alpha: 0,
+      duration: 650,
+      ease: 'Cubic.easeOut',
+      onComplete: () => txt.destroy(),
+    });
+  }
+
+  private updateProgression(): void {
     if (this.runFinished) return;
 
-    // Check player defeat
     if (this.player.isDead()) {
       this.runFinished = true;
       soundManager.stopBgm();
       soundManager.playGameOver();
+      if (this.mode === 'endless') {
+        saveManager.updateBestWave(this.endlessWave);
+      }
       this.time.delayedCall(900, () => {
         this.emitStageResult(false);
       });
@@ -275,27 +476,48 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     const aliveCount = this.enemies.filter((e) => !e.isDead()).length;
+
+    if (this.mode === 'endless') {
+      if (aliveCount === 0 && !this.endlessNextScheduled) {
+        this.endlessNextScheduled = true;
+        const waveBonus = 25 + this.endlessWave * 10;
+        saveManager.addGold(waveBonus);
+        this.goldEarned += waveBonus;
+        saveManager.updateBestWave(this.endlessWave);
+        this.showBanner(`WAVE ${this.endlessWave} CLEAR! (+${waveBonus} G)`, '#86efac');
+
+        this.time.delayedCall(1700, () => {
+          if (!this.runFinished) {
+            this.endlessNextScheduled = false;
+            this.spawnEndlessWave(this.endlessWave + 1);
+          }
+        });
+      }
+      return;
+    }
+
+    // Dungeon 3-room mode
     if (!this.roomCleared && aliveCount === 0) {
       this.roomCleared = true;
 
       if (this.currentRoomIndex < DUNGEON_ROOMS.length - 1) {
-        // Open barrier to next room
         const nextRoom = DUNGEON_ROOMS[this.currentRoomIndex + 1];
         this.activeBounds.maxX = nextRoom.maxX - ARENA_MARGIN_X;
         this.showBanner('AREA CLEAR — 앞으로 이동하세요!', '#86efac');
       } else {
-        // Final Boss Room Cleared!
         this.runFinished = true;
+        const clearBonus = 120;
+        saveManager.addGold(clearBonus);
+        this.goldEarned += clearBonus;
         soundManager.stopBgm();
         soundManager.playVictory();
-        this.showBanner('🏆 DUNGEON CLEAR!', '#fde047');
+        this.showBanner(`🏆 DUNGEON CLEAR! (+${clearBonus} G)`, '#fde047');
         this.time.delayedCall(1200, () => {
           this.emitStageResult(true);
         });
       }
     }
 
-    // Trigger next room once player crosses its threshold
     if (this.roomCleared && this.currentRoomIndex < DUNGEON_ROOMS.length - 1) {
       const nextRoom = DUNGEON_ROOMS[this.currentRoomIndex + 1];
       if (this.player.x >= nextRoom.triggerX) {
@@ -306,7 +528,7 @@ export class DungeonScene extends Phaser.Scene {
 
   private emitStageResult(victory: boolean): void {
     const score =
-      (victory ? 60 : 0) +
+      (victory ? 60 : this.mode === 'endless' ? Math.min(70, this.endlessWave * 12) : 0) +
       Math.min(25, this.combatSystem.maxCombo) +
       Math.max(0, 20 - this.player.hitsTaken * 4) +
       Math.max(0, Math.round(15 - this.elapsedRunTime / 12));
@@ -321,12 +543,69 @@ export class DungeonScene extends Phaser.Scene {
 
     const result: StageResultData = {
       victory,
+      mode: this.mode,
+      charClass: this.charClass,
+      waveReached: this.endlessWave,
       clearTimeSec: this.elapsedRunTime,
       maxCombo: this.combatSystem.maxCombo,
       hitsTaken: this.player.hitsTaken,
+      goldEarned: this.goldEarned,
       finalRank,
     };
     this.events.emit('stage-result', result);
+  }
+
+  private showAwakeningCutIn(title: string, accentColor: number): void {
+    const dim = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x050206, 0.58)
+      .setScrollFactor(0)
+      .setDepth(2100);
+
+    const band = this.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, GAME_WIDTH, 130, accentColor, 0.88)
+      .setScrollFactor(0)
+      .setDepth(2105)
+      .setScale(1, 0.1);
+
+    const label = this.add
+      .text(GAME_WIDTH / 2 - 180, GAME_HEIGHT / 2 - 20, `⚡ AWAKENING — ${title} ⚡`, {
+        fontSize: '42px',
+        fontStyle: 'bold italic',
+        color: '#ffffff',
+        stroke: '#160a12',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(2110)
+      .setAlpha(0);
+
+    this.tweens.add({
+      targets: band,
+      scaleY: 1,
+      duration: 140,
+      ease: 'Back.easeOut',
+    });
+    this.tweens.add({
+      targets: label,
+      x: GAME_WIDTH / 2,
+      alpha: 1,
+      duration: 180,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        this.tweens.add({
+          targets: [dim, band, label],
+          alpha: 0,
+          delay: 420,
+          duration: 240,
+          onComplete: () => {
+            dim.destroy();
+            band.destroy();
+            label.destroy();
+          },
+        });
+      },
+    });
   }
 
   private spawnProjectile(cfg: ProjectileConfig): void {
@@ -479,11 +758,12 @@ export class DungeonScene extends Phaser.Scene {
     floor.fillGradientStyle(0x281b25, 0x281b25, 0x160d14, 0x160d14, 1);
     floor.fillRect(0, FLOOR_MIN_Y, WORLD_WIDTH, GAME_HEIGHT - FLOOR_MIN_Y);
 
-    // Boss altar crimson rune circle in Room 3
+    // Crimson Arena Rune Circles (Center for Endless + Boss Altar in Room 3)
+    const circleX = this.mode === 'endless' ? GAME_WIDTH / 2 : 2760;
     floor.lineStyle(4, 0x9f1239, 0.45);
-    floor.strokeEllipse(2760, 545, 420, 150);
+    floor.strokeEllipse(circleX, 545, 420, 150);
     floor.lineStyle(2, 0xe11d48, 0.35);
-    floor.strokeEllipse(2760, 545, 290, 102);
+    floor.strokeEllipse(circleX, 545, 290, 102);
 
     floor.lineStyle(1, 0x3f2b3b, 0.55);
     const rows = 5;
@@ -505,12 +785,18 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private buildArenaProps(): void {
-    const pillarPositions = [
-      { x: 640, y: 440 },
-      { x: 1620, y: 635 },
-      { x: 2420, y: 442 },
-      { x: 3180, y: 635 },
-    ];
+    const pillarPositions =
+      this.mode === 'endless'
+        ? [
+            { x: 260, y: 440 },
+            { x: 1020, y: 440 },
+          ]
+        : [
+            { x: 640, y: 440 },
+            { x: 1620, y: 635 },
+            { x: 2420, y: 442 },
+            { x: 3180, y: 635 },
+          ];
 
     for (const item of pillarPositions) {
       const prop = new Actor(this, item.x, item.y);

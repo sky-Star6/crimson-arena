@@ -229,6 +229,48 @@ class SoundManager {
     });
   }
 
+  public playGunshot(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    this.playNoise(0.08, 0.28, 2800, now);
+    this.playTone(540, 'square', 0.07, 0.2, this.sfxGain, now, 140);
+  }
+
+  public playDodge(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    this.playNoise(0.14, 0.22, 1900, now);
+    this.playTone(420, 'sine', 0.13, 0.22, this.sfxGain, now, 780);
+  }
+
+  public playPickup(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    this.playTone(660, 'sine', 0.08, 0.22, this.sfxGain, now);
+    this.playTone(990, 'triangle', 0.12, 0.22, this.sfxGain, now + 0.07);
+  }
+
+  public playUpgrade(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    this.playTone(523.25, 'triangle', 0.09, 0.25, this.sfxGain, now);
+    this.playTone(659.25, 'triangle', 0.09, 0.25, this.sfxGain, now + 0.08);
+    this.playTone(1046.5, 'triangle', 0.2, 0.28, this.sfxGain, now + 0.16);
+  }
+
+  public playAwakening(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    this.playTone(110, 'sawtooth', 0.55, 0.45, this.sfxGain, now, 440);
+    this.playNoise(0.5, 0.35, 1600, now + 0.08);
+    this.playTone(880, 'triangle', 0.35, 0.3, this.sfxGain, now + 0.25, 1320);
+  }
+
   private playTone(
     freq: number,
     type: OscillatorType,

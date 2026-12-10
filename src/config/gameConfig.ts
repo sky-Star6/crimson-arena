@@ -8,15 +8,93 @@ export const ARENA_MARGIN_X = 64;
 
 export const GRAVITY = 2150;
 
+export type CharacterClass = 'knight' | 'assassin' | 'gunner';
+export type GameMode = 'dungeon' | 'endless';
+
+export interface ClassProfile {
+  id: CharacterClass;
+  name: string;
+  subtitle: string;
+  description: string;
+  accentColor: number;
+  accentHex: string;
+  maxHp: number;
+  maxMp: number;
+  walkSpeedX: number;
+  walkSpeedY: number;
+  dashSpeedX: number;
+  dashSpeedY: number;
+  damageMult: number;
+  attackSpeedMult: number;
+  critBonus: number;
+  ultName: string;
+}
+
+export const CLASS_PROFILES: Record<CharacterClass, ClassProfile> = {
+  knight: {
+    id: 'knight',
+    name: '크림슨 나이트',
+    subtitle: '대검 검사 · 밸런스형',
+    description: '높은 체력과 넓은 대검 검기 3단 콤보, 강력한 충격파 스킬',
+    accentColor: 0xe11d48,
+    accentHex: '#fb7185',
+    maxHp: 240,
+    maxMp: 100,
+    walkSpeedX: 280,
+    walkSpeedY: 185,
+    dashSpeedX: 520,
+    dashSpeedY: 245,
+    damageMult: 1.0,
+    attackSpeedMult: 1.0,
+    critBonus: 0,
+    ultName: '크림슨 아포칼립스',
+  },
+  assassin: {
+    id: 'assassin',
+    name: '섀도우 어쌔신',
+    subtitle: '쌍검 암살자 · 초고속 크리티컬',
+    description: '압도적인 이동·공격 속도와 높은 치명타, 그림자 연격',
+    accentColor: 0xa855f7,
+    accentHex: '#d8b4fe',
+    maxHp: 195,
+    maxMp: 110,
+    walkSpeedX: 340,
+    walkSpeedY: 220,
+    dashSpeedX: 620,
+    dashSpeedY: 285,
+    damageMult: 0.92,
+    attackSpeedMult: 1.32,
+    critBonus: 0.18,
+    ultName: '팬텀 블레이드 스톰',
+  },
+  gunner: {
+    id: 'gunner',
+    name: '블러드 거너',
+    subtitle: '쌍권총 거너 · 중원거리 화력',
+    description: '빠른 에너지 탄환 연사와 근접 샷건 블래스트, 광역 폭격',
+    accentColor: 0x0ea5e9,
+    accentHex: '#7dd3fc',
+    maxHp: 205,
+    maxMp: 120,
+    walkSpeedX: 295,
+    walkSpeedY: 195,
+    dashSpeedX: 540,
+    dashSpeedY: 255,
+    damageMult: 0.95,
+    attackSpeedMult: 1.15,
+    critBonus: 0.08,
+    ultName: '오비탈 크림슨 캐논',
+  },
+};
+
 export const PLAYER_CONFIG = {
-  walkSpeedX: 280,
-  walkSpeedY: 185,
-  dashSpeedX: 520,
-  dashSpeedY: 245,
   jumpVelocity: 740,
   airControlFactor: 0.92,
-  mpRegenPerSec: 6,
+  mpRegenPerSec: 6.5,
   mpOnHit: 4,
+  dodgeCooldown: 1.4,
+  dodgeDuration: 0.3,
+  dodgeSpeed: 640,
 } as const;
 
 export interface SkillMeta {

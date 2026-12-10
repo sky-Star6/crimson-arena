@@ -16,13 +16,16 @@ interface SkillButtonUI {
 }
 
 /**
- * 상단 HUD + 보스 HP 바 + 스킬 쿨타임 바 + GO -> 화살표 + 결과 화면 + 모바일 가상 패드
+ * 상단 HUD + 보스 HP 바 + 각성 게이지 + 스킬/각성기 슬롯 + GO -> 화살표 + 결과 화면 + 모바일 가상 패드
  */
 export class UIScene extends Phaser.Scene {
   private inputManager!: InputManager;
+  private classTitleText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
+  private goldHudText!: Phaser.GameObjects.Text;
   private hpFill!: Phaser.GameObjects.Rectangle;
   private mpFill!: Phaser.GameObjects.Rectangle;
+  private ultFill!: Phaser.GameObjects.Rectangle;
   private roomText!: Phaser.GameObjects.Text;
 
   // Boss HP HUD
@@ -40,8 +43,11 @@ export class UIScene extends Phaser.Scene {
   private comboRankText!: Phaser.GameObjects.Text;
   private lastComboCount = 0;
 
-  // Skill Bar UI
+  // Skill Bar & Ult Slot UI
   private skillButtons: SkillButtonUI[] = [];
+  private ultBtnBg!: Phaser.GameObjects.Rectangle;
+  private ultBtnMask!: Phaser.GameObjects.Rectangle;
+  private ultBtnPct!: Phaser.GameObjects.Text;
 
   // Result Modal
   private resultContainer: Phaser.GameObjects.Container | null = null;
@@ -89,36 +95,47 @@ export class UIScene extends Phaser.Scene {
   private buildTopHud(): void {
     const panel = this.add.graphics();
     panel.fillStyle(0x0d060b, 0.78);
-    panel.fillRoundedRect(20, 18, 344, 94, 10);
+    panel.fillRoundedRect(20, 18, 356, 108, 10);
     panel.lineStyle(2, 0x8f1530, 0.85);
-    panel.strokeRoundedRect(20, 18, 344, 94, 10);
+    panel.strokeRoundedRect(20, 18, 356, 108, 10);
 
     panel.fillStyle(0xb91c3a, 1);
-    panel.fillCircle(58, 65, 24);
+    panel.fillCircle(58, 72, 24);
     panel.lineStyle(2, 0xe5b85c, 0.9);
-    panel.strokeCircle(58, 65, 24);
+    panel.strokeCircle(58, 72, 24);
 
     this.add
-      .text(58, 65, '⚔', { fontSize: '22px', color: '#ffffff' })
+      .text(58, 72, '⚔', { fontSize: '22px', color: '#ffffff' })
       .setOrigin(0.5);
 
-    this.add.text(94, 28, 'CRIMSON KNIGHT', {
+    this.classTitleText = this.add.text(94, 26, '크림슨 나이트', {
       fontSize: '15px',
       fontStyle: 'bold',
       color: '#f8fafc',
-      letterSpacing: 1,
     });
 
+    this.goldHudText = this.add
+      .text(362, 26, '💰 0 G', {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fde047',
+      })
+      .setOrigin(1, 0);
+
     // HP Bar
-    this.add.rectangle(94, 59, 246, 14, 0x2a141c, 1).setOrigin(0, 0.5);
-    this.hpFill = this.add.rectangle(94, 59, 246, 14, 0xe11d48, 1).setOrigin(0, 0.5);
+    this.add.rectangle(94, 56, 260, 13, 0x2a141c, 1).setOrigin(0, 0.5);
+    this.hpFill = this.add.rectangle(94, 56, 260, 13, 0xe11d48, 1).setOrigin(0, 0.5);
 
     // MP Bar
-    this.add.rectangle(94, 78, 204, 10, 0x141d2e, 1).setOrigin(0, 0.5);
-    this.mpFill = this.add.rectangle(94, 78, 204, 10, 0x38bdf8, 1).setOrigin(0, 0.5);
+    this.add.rectangle(94, 74, 220, 9, 0x141d2e, 1).setOrigin(0, 0.5);
+    this.mpFill = this.add.rectangle(94, 74, 220, 9, 0x38bdf8, 1).setOrigin(0, 0.5);
 
-    this.statusText = this.add.text(94, 90, 'HP 240/240  MP 100', {
-      fontSize: '12px',
+    // Awakening Gauge Bar
+    this.add.rectangle(94, 89, 220, 8, 0x261a0c, 1).setOrigin(0, 0.5);
+    this.ultFill = this.add.rectangle(94, 89, 0, 8, 0xfbbf24, 1).setOrigin(0, 0.5);
+
+    this.statusText = this.add.text(94, 102, 'HP 240/240  MP 100  각성 0%', {
+      fontSize: '11px',
       color: '#cbd5e1',
       fontFamily: 'Consolas, monospace',
     });
@@ -126,28 +143,28 @@ export class UIScene extends Phaser.Scene {
     // Top-right Room & Controls Panel
     const guideBg = this.add.graphics();
     guideBg.fillStyle(0x0d060b, 0.74);
-    guideBg.fillRoundedRect(GAME_WIDTH - 492, 18, 472, 62, 10);
+    guideBg.fillRoundedRect(GAME_WIDTH - 516, 18, 496, 62, 10);
     guideBg.lineStyle(1, 0x5c2438, 0.8);
-    guideBg.strokeRoundedRect(GAME_WIDTH - 492, 18, 472, 62, 10);
+    guideBg.strokeRoundedRect(GAME_WIDTH - 516, 18, 496, 62, 10);
 
-    this.roomText = this.add.text(GAME_WIDTH - 476, 27, 'ROOM 1 — 투기장 입구', {
+    this.roomText = this.add.text(GAME_WIDTH - 500, 27, 'ROOM 1 — 투기장 입구', {
       fontSize: '13px',
       fontStyle: 'bold',
       color: '#fde68a',
     });
     this.add.text(
-      GAME_WIDTH - 476,
+      GAME_WIDTH - 500,
       49,
-      '방향키 이동 | Space 공격 | Z 어퍼컷 | C 점프 | Shift 대시 | A·S·D 스킬',
+      '방향키 이동 | Space 공격 | Z 어퍼컷 | C 점프 | Shift 대시 | V 회피 | A·S·D·F 스킬',
       {
-        fontSize: '12px',
+        fontSize: '11px',
         color: '#e2e8f0',
       },
     );
   }
 
   private buildMuteToggle(): void {
-    const x = 396;
+    const x = 408;
     const y = 44;
     const bg = this.add
       .circle(x, y, 22, 0x160a12, 0.85)
@@ -250,48 +267,48 @@ export class UIScene extends Phaser.Scene {
 
   private buildSkillBar(): void {
     const slots: SkillSlot[] = ['wave', 'spin', 'meteor'];
-    const startX = GAME_WIDTH / 2 - 126;
-    const y = GAME_HEIGHT - 64;
+    const startX = GAME_WIDTH / 2 - 178;
+    const y = GAME_HEIGHT - 60;
 
     slots.forEach((slot, idx) => {
       const meta = SKILLS[slot];
-      const x = startX + idx * 126;
+      const x = startX + idx * 116;
 
       const bg = this.add
-        .rectangle(x, y, 108, 72, 0x160a12, 0.85)
+        .rectangle(x, y, 102, 68, 0x160a12, 0.85)
         .setStrokeStyle(2, meta.color, 0.9)
         .setInteractive({ useHandCursor: true });
 
       this.add
-        .text(x - 42, y - 24, meta.key, {
-          fontSize: '13px',
+        .text(x - 40, y - 22, meta.key, {
+          fontSize: '12px',
           fontStyle: 'bold',
           color: '#fde68a',
         })
         .setOrigin(0, 0.5);
 
       this.add
-        .text(x + 42, y - 24, `MP ${meta.mpCost}`, {
-          fontSize: '11px',
+        .text(x + 40, y - 22, `MP ${meta.mpCost}`, {
+          fontSize: '10px',
           color: '#7dd3fc',
         })
         .setOrigin(1, 0.5);
 
       this.add
         .text(x, y + 8, meta.name, {
-          fontSize: '13px',
+          fontSize: '12px',
           fontStyle: 'bold',
           color: '#ffffff',
         })
         .setOrigin(0.5);
 
       const cdMask = this.add
-        .rectangle(x, y, 108, 72, 0x050205, 0.72)
+        .rectangle(x, y, 102, 68, 0x050205, 0.72)
         .setVisible(false);
 
       const cdText = this.add
         .text(x, y, '', {
-          fontSize: '22px',
+          fontSize: '20px',
           fontStyle: 'bold',
           color: '#ffffff',
         })
@@ -303,6 +320,44 @@ export class UIScene extends Phaser.Scene {
       });
 
       this.skillButtons.push({ slot, bg, cdMask, cdText });
+    });
+
+    // Awakening Ultimate Slot (F)
+    const ultX = startX + 3 * 116 + 8;
+    this.ultBtnBg = this.add
+      .rectangle(ultX, y, 110, 68, 0x2b1206, 0.9)
+      .setStrokeStyle(2.5, 0xfbbf24, 0.9)
+      .setInteractive({ useHandCursor: true });
+
+    this.add
+      .text(ultX - 44, y - 22, 'F', {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fde047',
+      })
+      .setOrigin(0, 0.5);
+
+    this.add
+      .text(ultX, y + 8, '⚡ 각성기', {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+      })
+      .setOrigin(0.5);
+
+    this.ultBtnMask = this.add
+      .rectangle(ultX, y, 110, 68, 0x050205, 0.72);
+
+    this.ultBtnPct = this.add
+      .text(ultX + 44, y - 22, '0%', {
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fde68a',
+      })
+      .setOrigin(1, 0.5);
+
+    this.ultBtnBg.on('pointerdown', () => {
+      this.inputManager.triggerTouchUlt();
     });
   }
 
@@ -366,40 +421,49 @@ export class UIScene extends Phaser.Scene {
 
   private buildActionButtons(): void {
     this.createTouchButton(
-      GAME_WIDTH - 108,
-      GAME_HEIGHT - 110,
-      50,
+      GAME_WIDTH - 104,
+      GAME_HEIGHT - 106,
+      48,
       'ATK',
       0xe11d48,
       () => this.inputManager.triggerTouchAttack(),
     );
 
     this.createTouchButton(
-      GAME_WIDTH - 196,
-      GAME_HEIGHT - 178,
-      38,
+      GAME_WIDTH - 190,
+      GAME_HEIGHT - 174,
+      36,
       'UP',
       0xd97706,
       () => this.inputManager.triggerTouchUppercut(),
     );
 
     this.createTouchButton(
-      GAME_WIDTH - 224,
-      GAME_HEIGHT - 86,
-      38,
+      GAME_WIDTH - 216,
+      GAME_HEIGHT - 84,
+      36,
       'JUMP',
       0x2563eb,
       () => this.inputManager.triggerTouchJump(),
     );
 
     this.createTouchButton(
-      GAME_WIDTH - 96,
-      GAME_HEIGHT - 216,
-      34,
+      GAME_WIDTH - 94,
+      GAME_HEIGHT - 210,
+      32,
       'DASH',
       0x7c3aed,
       () => this.inputManager.setTouchDash(true),
       () => this.inputManager.setTouchDash(false),
+    );
+
+    this.createTouchButton(
+      GAME_WIDTH - 284,
+      GAME_HEIGHT - 148,
+      32,
+      '회피',
+      0x0284c7,
+      () => this.inputManager.triggerTouchDodge(),
     );
   }
 
@@ -419,7 +483,7 @@ export class UIScene extends Phaser.Scene {
 
     const txt = this.add
       .text(x, y, label, {
-        fontSize: radius >= 48 ? '16px' : '13px',
+        fontSize: radius >= 46 ? '16px' : '12px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
@@ -444,13 +508,19 @@ export class UIScene extends Phaser.Scene {
   }
 
   private handlePlayerUpdate(snapshot: PlayerHudSnapshot): void {
+    this.classTitleText.setText(snapshot.className).setColor(snapshot.accentHex);
+    this.goldHudText.setText(`💰 ${snapshot.gold} G`);
+
     const hpRatio = Phaser.Math.Clamp(snapshot.hp / snapshot.maxHp, 0, 1);
     const mpRatio = Phaser.Math.Clamp(snapshot.mp / snapshot.maxMp, 0, 1);
-    this.hpFill.setDisplaySize(246 * hpRatio, 14);
-    this.mpFill.setDisplaySize(204 * mpRatio, 10);
+    const ultRatio = Phaser.Math.Clamp(snapshot.awakening / 100, 0, 1);
+
+    this.hpFill.setDisplaySize(260 * hpRatio, 13);
+    this.mpFill.setDisplaySize(220 * mpRatio, 9);
+    this.ultFill.setDisplaySize(220 * ultRatio, 8);
 
     this.statusText.setText(
-      `HP ${Math.round(snapshot.hp)}/${snapshot.maxHp}  MP ${Math.round(snapshot.mp)}/${snapshot.maxMp}`,
+      `HP ${Math.round(snapshot.hp)}/${snapshot.maxHp}  MP ${Math.round(snapshot.mp)}  각성 ${Math.round(snapshot.awakening)}%`,
     );
 
     this.roomText.setText(`${snapshot.roomTitle}   (적 ${snapshot.enemiesRemaining})`);
@@ -467,7 +537,7 @@ export class UIScene extends Phaser.Scene {
       this.bossContainer.setVisible(false);
     }
 
-    // Skill Cooldowns & MP availability
+    // Skill Cooldowns
     for (const btn of this.skillButtons) {
       const cd = snapshot.cooldowns[btn.slot];
       const meta = SKILLS[btn.slot];
@@ -487,6 +557,12 @@ export class UIScene extends Phaser.Scene {
         btn.bg.setAlpha(0.95);
       }
     }
+
+    // Ult Slot
+    const ultReady = snapshot.awakening >= 100;
+    this.ultBtnMask.setVisible(!ultReady);
+    this.ultBtnPct.setText(ultReady ? 'READY!' : `${Math.floor(snapshot.awakening)}%`);
+    this.ultBtnBg.setStrokeStyle(ultReady ? 3.5 : 2, ultReady ? 0xfef08a : 0x92400e, 1);
 
     // Combo Counter
     if (snapshot.combo > 0) {
@@ -524,18 +600,25 @@ export class UIScene extends Phaser.Scene {
     this.resultContainer = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2).setDepth(3000);
 
     const backdrop = this.add
-      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x050206, 0.72)
+      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x050206, 0.75)
       .setInteractive();
 
     const modal = this.add
-      .rectangle(0, 0, 520, 390, 0x140810, 0.96)
+      .rectangle(0, 0, 540, 430, 0x140810, 0.96)
       .setStrokeStyle(3, result.victory ? 0xfbbf24 : 0xe11d48, 0.95);
 
+    const titleLabel =
+      result.mode === 'endless'
+        ? `WAVE ${result.waveReached} REACHED`
+        : result.victory
+          ? 'DUNGEON CLEAR!'
+          : 'YOU DIED';
+
     const heading = this.add
-      .text(0, -138, result.victory ? 'DUNGEON CLEAR!' : 'YOU DIED', {
-        fontSize: '42px',
+      .text(0, -158, titleLabel, {
+        fontSize: '40px',
         fontStyle: 'bold',
-        color: result.victory ? '#fde047' : '#fb7185',
+        color: result.victory || result.mode === 'endless' ? '#fde047' : '#fb7185',
         stroke: '#2a0812',
         strokeThickness: 6,
       })
@@ -547,10 +630,10 @@ export class UIScene extends Phaser.Scene {
     const stats = this.add
       .text(
         0,
-        -28,
-        `클리어 타임   ${mins}:${secs}\n최대 콤보       ${result.maxCombo} HIT\n피격 횟수       ${result.hitsTaken} 회\n\n최종 랭크       ${result.finalRank}`,
+        -24,
+        `플레이 타임     ${mins}:${secs}\n최대 콤보         ${result.maxCombo} HIT\n피격 횟수         ${result.hitsTaken} 회\n획득 골드         +${result.goldEarned} G\n\n최종 랭크         ${result.finalRank}`,
         {
-          fontSize: '20px',
+          fontSize: '19px',
           fontStyle: 'bold',
           color: '#f8fafc',
           align: 'center',
@@ -560,11 +643,11 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const retryBtn = this.add
-      .rectangle(-105, 130, 180, 54, 0xb91c3a, 1)
+      .rectangle(-110, 148, 190, 54, 0xb91c3a, 1)
       .setStrokeStyle(2, 0xfef08a, 0.9)
       .setInteractive({ useHandCursor: true });
     const retryTxt = this.add
-      .text(-105, 130, '다시 도전', {
+      .text(-110, 148, '다시 도전', {
         fontSize: '18px',
         fontStyle: 'bold',
         color: '#ffffff',
@@ -573,16 +656,19 @@ export class UIScene extends Phaser.Scene {
 
     retryBtn.on('pointerdown', () => {
       this.scene.stop('UIScene');
-      this.scene.start('DungeonScene');
+      this.scene.start('DungeonScene', {
+        charClass: result.charClass,
+        mode: result.mode,
+      });
     });
 
     const titleBtn = this.add
-      .rectangle(105, 130, 180, 54, 0x334155, 1)
+      .rectangle(110, 148, 190, 54, 0x334155, 1)
       .setStrokeStyle(2, 0xcbd5e1, 0.8)
       .setInteractive({ useHandCursor: true });
     const titleTxt = this.add
-      .text(105, 130, '타이틀로', {
-        fontSize: '18px',
+      .text(110, 148, '타이틀 / 강화상점', {
+        fontSize: '17px',
         fontStyle: 'bold',
         color: '#ffffff',
       })

@@ -8,13 +8,15 @@ export interface MoveVector {
 export type SkillSlot = 'wave' | 'spin' | 'meteor';
 
 /**
- * PC 키보드 + 모바일 가상 패드 입력 통합 매니저 (Phase 3)
+ * PC 키보드 + 모바일 가상 패드 입력 통합 매니저 (Phase 6)
  * - 이동: 방향키 (← ↑ → ↓)
  * - 기본 공격: Space
- * - 어퍼컷: Z
+ * - 어퍼컷 / 블래스트: Z
  * - 점프: C
  * - 대시: Shift
- * - 스킬 1~3: A (슬래시 웨이브), S (스핀 슬래시), D (메테오 슬램)
+ * - 무적 회피: V
+ * - 스킬 1~3: A, S, D
+ * - 각성기 (궁극기): F
  */
 export class InputManager {
   private readonly scene: Phaser.Scene;
@@ -24,6 +26,8 @@ export class InputManager {
   private keyZ: Phaser.Input.Keyboard.Key | null = null;
   private keyC: Phaser.Input.Keyboard.Key | null = null;
   private keyShift: Phaser.Input.Keyboard.Key | null = null;
+  private keyV: Phaser.Input.Keyboard.Key | null = null;
+  private keyF: Phaser.Input.Keyboard.Key | null = null;
   private keyA: Phaser.Input.Keyboard.Key | null = null;
   private keyS: Phaser.Input.Keyboard.Key | null = null;
   private keyD: Phaser.Input.Keyboard.Key | null = null;
@@ -34,6 +38,10 @@ export class InputManager {
   private prevAttackDown = false;
   private uppercutQueued = false;
   private prevUppercutDown = false;
+  private dodgeQueued = false;
+  private prevDodgeDown = false;
+  private ultQueued = false;
+  private prevUltDown = false;
 
   private skillQueued: SkillSlot | null = null;
   private prevADown = false;
@@ -53,6 +61,8 @@ export class InputManager {
       this.keyZ = kb.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
       this.keyC = kb.addKey(Phaser.Input.Keyboard.KeyCodes.C);
       this.keyShift = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
+      this.keyV = kb.addKey(Phaser.Input.Keyboard.KeyCodes.V);
+      this.keyF = kb.addKey(Phaser.Input.Keyboard.KeyCodes.F);
       this.keyA = kb.addKey(Phaser.Input.Keyboard.KeyCodes.A);
       this.keyS = kb.addKey(Phaser.Input.Keyboard.KeyCodes.S);
       this.keyD = kb.addKey(Phaser.Input.Keyboard.KeyCodes.D);
@@ -80,6 +90,14 @@ export class InputManager {
     this.uppercutQueued = true;
   }
 
+  public triggerTouchDodge(): void {
+    this.dodgeQueued = true;
+  }
+
+  public triggerTouchUlt(): void {
+    this.ultQueued = true;
+  }
+
   public triggerTouchSkill(slot: SkillSlot): void {
     this.skillQueued = slot;
   }
@@ -96,6 +114,14 @@ export class InputManager {
     const uppercutDown = Boolean(this.keyZ?.isDown);
     if (uppercutDown && !this.prevUppercutDown) this.uppercutQueued = true;
     this.prevUppercutDown = uppercutDown;
+
+    const dodgeDown = Boolean(this.keyV?.isDown);
+    if (dodgeDown && !this.prevDodgeDown) this.dodgeQueued = true;
+    this.prevDodgeDown = dodgeDown;
+
+    const ultDown = Boolean(this.keyF?.isDown);
+    if (ultDown && !this.prevUltDown) this.ultQueued = true;
+    this.prevUltDown = ultDown;
 
     const aDown = Boolean(this.keyA?.isDown);
     if (aDown && !this.prevADown) this.skillQueued = 'wave';
@@ -162,6 +188,22 @@ export class InputManager {
   public consumeUppercutPressed(): boolean {
     if (this.uppercutQueued) {
       this.uppercutQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  public consumeDodgePressed(): boolean {
+    if (this.dodgeQueued) {
+      this.dodgeQueued = false;
+      return true;
+    }
+    return false;
+  }
+
+  public consumeUltPressed(): boolean {
+    if (this.ultQueued) {
+      this.ultQueued = false;
       return true;
     }
     return false;

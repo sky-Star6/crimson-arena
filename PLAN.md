@@ -150,6 +150,12 @@ crimson_arena/
 * [x] 다양한 스마트폰 해상도·가로모드 대응 및 터치 조작감 튜닝
 
 ### Phase 5: 배포 & 확장 (선택)
-* [ ] 웹 정적 배포 (Vercel / Netlify / GitHub Pages)
+* [x] 웹 정적 배포 (Vercel: https://crimsonarena.vercel.app / GitHub: https://github.com/sky-Star6/crimson-arena)
 * [ ] (선택) Python FastAPI 백엔드 연동 — 클리어 타임/랭크 리더보드 저장
 * [ ] (선택) Capacitor 패키징을 통한 안드로이드/iOS 앱 빌드 테스트
+
+### Phase 6: 추가 확장 로드맵 (Post-MVP)
+* [x] **직업 선택 시스템**: 타이틀 화면 캐릭터 선택 + 신규 직업 추가 (크림슨 나이트 / 섀도우 어쌔신 / 블러드 거너)
+* [x] **아이템 드랍 & 성장/강화 루프**: 몬스터 처치 시 HP/MP 포션·골드 드랍, 클리어 보상으로 공격력·체력·크리티컬·스킬 쿨감 영구 강화 (`localStorage` 저장)
+* [x] **신규 모드 & 스테이지**: 끝없이 강해지는 적을 상대하는 무한 투기장(Endless Arena) 모드 추가 (매 3웨이브마다 보스 등장, 최고 웨이브 저장)
+* [x] **전투 액션 심화**: 무적 회피(`V` 구르기/회피), 게이지 소모 각성기(`F`) 컷인 연출 및 광역 필살기 구현

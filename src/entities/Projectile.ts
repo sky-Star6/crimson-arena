@@ -16,11 +16,13 @@ export interface ProjectileConfig {
   launchZ: number;
   piercing: boolean;
   owner: ProjectileOwner;
-  kind: 'wave' | 'arrow';
+  kind: 'wave' | 'arrow' | 'bullet';
+  critChance?: number;
+  color?: number;
 }
 
 /**
- * 2.5D 투사체 (플레이어 슬래시 웨이브 검기 / 고블린 궁수 화살)
+ * 2.5D 투사체 (슬래시 웨이브 / 고블린 화살 / 거너 에너지 탄환)
  */
 export class Projectile extends Actor {
   public readonly owner: ProjectileOwner;
@@ -30,7 +32,9 @@ export class Projectile extends Actor {
   private readonly damage: number;
   private readonly knockbackX: number;
   private readonly launchZ: number;
-  private readonly kind: 'wave' | 'arrow';
+  private readonly kind: 'wave' | 'arrow' | 'bullet';
+  private readonly critChance: number;
+  private readonly color: number;
   private readonly attackId: number;
   private lifetime: number;
 
@@ -50,15 +54,18 @@ export class Projectile extends Actor {
     this.piercing = cfg.piercing;
     this.owner = cfg.owner;
     this.kind = cfg.kind;
+    this.critChance = cfg.critChance ?? (cfg.owner === 'player' ? 0.22 : 0.05);
+    this.color =
+      cfg.color ??
+      (cfg.kind === 'bullet' ? 0x38bdf8 : cfg.kind === 'wave' ? 0xf43f5e : 0xf97316);
     this.attackId = combat.nextAttackId();
 
-    this.shadowBaseWidth = cfg.kind === 'wave' ? 48 : 24;
+    this.shadowBaseWidth = cfg.kind === 'wave' ? 48 : 22;
     this.shadowBaseHeight = cfg.kind === 'wave' ? 14 : 8;
 
     const g = scene.add.graphics();
     if (cfg.kind === 'wave') {
-      // Giant Crimson Crescent Slash Wave
-      g.lineStyle(18, 0xf43f5e, 0.72);
+      g.lineStyle(18, this.color, 0.72);
       g.beginPath();
       g.arc(-10, -48, 56, Phaser.Math.DegToRad(-78), Phaser.Math.DegToRad(78), false);
       g.strokePath();
@@ -67,8 +74,13 @@ export class Projectile extends Actor {
       g.beginPath();
       g.arc(-8, -48, 52, Phaser.Math.DegToRad(-70), Phaser.Math.DegToRad(70), false);
       g.strokePath();
+    } else if (cfg.kind === 'bullet') {
+      // High-velocity plasma/crimson bullet with glowing tail
+      g.fillStyle(this.color, 0.45);
+      g.fillRoundedRect(-26, -6, 36, 12, 6);
+      g.fillStyle(0xffffff, 0.98);
+      g.fillRoundedRect(-8, -3, 22, 6, 3);
     } else {
-      // Goblin Arrow / Throwing Dagger
       g.fillStyle(0x92400e, 1);
       g.fillRect(-16, -2, 26, 4);
       g.fillStyle(0xe2e8f0, 1);
@@ -82,13 +94,13 @@ export class Projectile extends Actor {
     this.syncVisuals();
   }
 
-  public update(dt: number, combat: CombatSystem, targets: CombatTarget[]): void {
-    if (!this.alive) return;
+  public update(dt: number, combat: CombatSystem, targets: CombatTarget[]): number {
+    if (!this.alive) return 0;
 
     this.lifetime -= dt;
     if (this.lifetime <= 0) {
       this.alive = false;
-      return;
+      return 0;
     }
 
     this.x += this.vx * dt;
@@ -99,18 +111,18 @@ export class Projectile extends Actor {
         id: this.attackId,
         attacker: this,
         offsetX: 0,
-        halfWidth: this.kind === 'wave' ? 42 : 18,
-        depthTolerance: this.kind === 'wave' ? 42 : 24,
-        minZ: this.z - 20,
-        maxZ: this.z + (this.kind === 'wave' ? 120 : 50),
+        halfWidth: this.kind === 'wave' ? 42 : this.kind === 'bullet' ? 24 : 18,
+        depthTolerance: this.kind === 'wave' ? 42 : this.kind === 'bullet' ? 32 : 24,
+        minZ: this.z - 28,
+        maxZ: this.z + (this.kind === 'wave' ? 120 : 60),
         damage: this.damage,
         knockbackX: this.knockbackX,
         launchZ: this.launchZ,
-        hitstun: this.kind === 'wave' ? 0.34 : 0.22,
-        hitstop: this.kind === 'wave' ? 0.04 : 0.025,
+        hitstun: this.kind === 'wave' ? 0.34 : 0.24,
+        hitstop: this.kind === 'wave' ? 0.04 : 0.02,
         shakeIntensity: this.kind === 'wave' ? 0.004 : 0.002,
-        critChance: this.owner === 'player' ? 0.22 : 0.05,
-        color: this.kind === 'wave' ? 0xf43f5e : 0xf97316,
+        critChance: this.critChance,
+        color: this.color,
       },
       targets,
       this.owner === 'player',
@@ -119,5 +131,6 @@ export class Projectile extends Actor {
     if (hits > 0 && !this.piercing) {
       this.alive = false;
     }
+    return hits;
   }
 }
